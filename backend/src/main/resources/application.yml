@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: urbanfix-api
+  datasource:
+    url: jdbc:postgresql://localhost:5432/urbanfix
+    username: urbanfix
+    password: change_me_locally
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
