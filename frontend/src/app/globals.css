@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+/* ============================================================
+   UrbanFix theme: neo-brutalist (cream background, thick black
+   borders, hard offset shadows, coral accent)
+   ============================================================ */
+
+@theme inline {
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+  --font-display: var(--font-archivo), system-ui, sans-serif;
+  --font-sans: var(--font-space), system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ink: var(--ink);
+  --color-critical: var(--critical);
+  --color-high: var(--high);
+  --color-medium: var(--medium);
+  --color-low: var(--low);
+}
+
+:root {
+  --radius: 4px;
+  --background: oklch(0.977 0.019 84);
+  --foreground: oklch(0.16 0 0);
+  --ink: oklch(0.16 0 0);
+  --card: oklch(0.995 0.008 84);
+  --card-foreground: oklch(0.16 0 0);
+  --primary: oklch(0.16 0 0);
+  --primary-foreground: oklch(0.977 0.019 84);
+  --secondary: oklch(0.94 0.02 84);
+  --secondary-foreground: oklch(0.16 0 0);
+  --muted: oklch(0.94 0.02 84);
+  --muted-foreground: oklch(0.45 0.01 84);
+  --accent: oklch(0.72 0.17 25);
+  --accent-foreground: oklch(0.16 0 0);
+  --destructive: oklch(0.55 0.22 27);
+  --border: oklch(0.16 0 0);
+  --input: oklch(0.16 0 0);
+  --ring: oklch(0.72 0.17 25);
+  --critical: oklch(0.62 0.22 27);
+  --high: oklch(0.74 0.17 55);
+  --medium: oklch(0.87 0.16 90);
+  --low: oklch(0.78 0.16 145);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
+  }
+}
+
+@utility brut {
+  border: 3px solid var(--color-ink);
+  border-radius: 4px;
+  box-shadow: 5px 5px 0 0 var(--color-ink);
+  background-color: var(--color-card);
+}
+
+@utility brut-sm {
+  border: 2px solid var(--color-ink);
+  border-radius: 4px;
+  box-shadow: 3px 3px 0 0 var(--color-ink);
+}
+
+@utility brut-flat {
+  border: 2px solid var(--color-ink);
+  border-radius: 4px;
+}
+
+@utility btn-brut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 3px solid var(--color-ink);
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 0 var(--color-ink);
+  padding: 0.7rem 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
+  &:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 0 var(--color-ink);
+  }
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 0 var(--color-ink);
+  }
+}
+
+@utility input-brut {
+  width: 100%;
+  border: 2px solid var(--color-ink);
+  border-radius: 4px;
+  background-color: var(--color-card);
+  padding: 0.65rem 0.8rem;
+  font-size: 0.95rem;
+  outline: none;
+  &:focus {
+    box-shadow: 3px 3px 0 0 var(--color-accent);
+  }
+}
+
+@utility pill-brut {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
