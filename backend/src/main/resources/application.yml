@@ -1,6 +1,8 @@
 spring:
   application:
     name: urbanfix-api
+  jackson:
+    time-zone: Asia/Kolkata
   datasource:
     url: jdbc:postgresql://localhost:5432/urbanfix
     username: urbanfix
