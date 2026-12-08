@@ -16,5 +16,7 @@ public record ComplaintResponse(
     String severity,
     String priority,
     OffsetDateTime slaDueAt,
-    OffsetDateTime createdAt
+    OffsetDateTime createdAt,
+    Double latitude,
+    Double longitude
 ) {}

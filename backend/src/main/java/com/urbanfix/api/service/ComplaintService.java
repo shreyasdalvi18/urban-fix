@@ -338,7 +338,9 @@ public class ComplaintService {
             complaint.getSeverity(),
             complaint.getPriority(),
             complaint.getSlaDueAt(),
-            complaint.getCreatedAt()
+            complaint.getCreatedAt(),
+            complaint.getLocation() == null ? null : complaint.getLocation().getY(),
+            complaint.getLocation() == null ? null : complaint.getLocation().getX()
         );
     }
 }

@@ -1,143 +1,221 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
 import { AdminHeader } from "@/components/ui-brut";
 import { CheckDoodle, WrenchDoodle } from "@/components/doodles";
-import { CATEGORIES, COMPLAINTS, SEVERITIES, WARDS, isBreached } from "@/lib/mock-data";
 
-export const metadata: Metadata = {
-  title: "Analytics — UrbanFix Admin",
-  description:
-    "Category volumes, ward hotspots and SLA compliance for Pune Municipal Corporation complaints.",
+const API = "http://localhost:8080/api/v1";
+
+type AnalyticsData = {
+  totalComplaints: number;
+  pendingComplaints: number;
+  resolvedComplaints: number;
+  complaintsByStatus: Record<string, number>;
+  complaintsByCategory: Record<string, number>;
+  complaintsByWard: Record<string, number>;
 };
 
-const severityBg = {
-  Critical: "bg-critical",
-  High: "bg-high",
-  Medium: "bg-medium",
-  Low: "bg-low",
-} as const;
+async function fetchAnalytics(): Promise<AnalyticsData> {
+  const response = await fetch(`${API}/analytics/dashboard`, {
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Analytics API failed: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+function BarList({
+  data,
+  color = "bg-accent",
+}: {
+  data: Record<string, number>;
+  color?: string;
+}) {
+  const entries = Object.entries(data).sort((a, b) => b[1] - a[1]);
+  const maximum = Math.max(1, ...entries.map((entry) => entry[1]));
+
+  if (entries.length === 0) {
+    return (
+      <p className="py-8 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">
+        No complaint data available
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-6 space-y-3">
+      {entries.map(([label, value]) => (
+        <div key={label} className="flex items-center gap-3">
+          <span className="w-28 shrink-0 text-xs font-bold uppercase tracking-widest">
+            {label.replaceAll("_", " ")}
+          </span>
+          <div className="h-6 flex-1 border-2 border-ink bg-secondary">
+            <div
+              className={`h-full border-r-2 border-ink ${color}`}
+              style={{ width: `${(value / maximum) * 100}%` }}
+            />
+          </div>
+          <span className="w-8 text-right text-xs font-black">{value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  accent = false,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
+  return (
+    <div className={`brut p-5 ${accent ? "bg-accent" : ""}`}>
+      <p className="text-3xl font-black">{value}</p>
+      <p className="mt-1 text-xs font-bold uppercase tracking-widest">
+        {label}
+      </p>
+    </div>
+  );
+}
 
 export default function Analytics() {
-  // TODO (Phase 5): replace with GET /api/v1/complaints/analytics
-  const byCategory = CATEGORIES.map((c) => ({
-    label: c,
-    value: COMPLAINTS.filter((x) => x.category === c).length,
-  })).sort((a, b) => b.value - a.value);
+  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const byWard = WARDS.map((w) => ({
-    label: w,
-    value: COMPLAINTS.filter((x) => x.ward === w).length,
-  })).sort((a, b) => b.value - a.value);
+  const loadAnalytics = useCallback(async () => {
+    setLoading(true);
+    setError("");
 
-  const open = COMPLAINTS.filter((c) => c.status !== "Resolved");
-  const breached = COMPLAINTS.filter(isBreached).length;
-  const compliance = Math.round(((COMPLAINTS.length - breached) / COMPLAINTS.length) * 100);
+    try {
+      const result = await fetchAnalytics();
+      setData(result);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to load analytics."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const maxCat = Math.max(...byCategory.map((d) => d.value));
-  const maxWard = Math.max(...byWard.map((d) => d.value));
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
+
+  const statusData = data?.complaintsByStatus ?? {};
+  const categoryData = data?.complaintsByCategory ?? {};
+  const wardData = data?.complaintsByWard ?? {};
 
   return (
     <div className="min-h-screen">
       <AdminHeader active="analytics" />
 
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <span className="pill-brut bg-accent">Last 30 days</span>
-        <h1 className="mt-3 text-3xl font-black uppercase tracking-wide">Analytics</h1>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="pill-brut bg-accent">Live database data</span>
+            <h1 className="mt-3 text-3xl font-black uppercase tracking-wide">
+              Analytics
+            </h1>
+          </div>
 
-        <div className="mt-6 grid gap-6 md:grid-cols-4">
-          <Stat label="Total complaints" value={String(COMPLAINTS.length)} />
-          <Stat label="Currently open" value={String(open.length)} />
-          <Stat label="SLA breaches" value={String(breached)} accent />
-          <Stat label="SLA compliance" value={`${compliance}%`} />
+          <button
+            onClick={loadAnalytics}
+            disabled={loading}
+            className="brut-flat bg-card px-4 py-3 text-xs font-black uppercase tracking-widest"
+          >
+            {loading ? "Loading..." : "Refresh data"}
+          </button>
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div className="brut p-5">
-            <div className="flex items-start justify-between">
-              <h2 className="text-lg font-black uppercase tracking-wide">Complaints by category</h2>
-              <WrenchDoodle className="h-9 w-9 text-accent" />
+        {error && (
+          <div className="brut mt-6 border-red-600 p-5 text-sm font-bold text-red-600">
+            {error}
+          </div>
+        )}
+
+        {loading && !data ? (
+          <div className="brut mt-6 p-10 text-center text-sm font-bold uppercase tracking-widest">
+            Loading live analytics...
+          </div>
+        ) : data ? (
+          <>
+            <div className="mt-6 grid gap-6 sm:grid-cols-2 md:grid-cols-3">
+              <Stat
+                label="Total complaints"
+                value={String(data.totalComplaints)}
+              />
+              <Stat
+                label="Pending complaints"
+                value={String(data.pendingComplaints)}
+              />
+              <Stat
+                label="Resolved complaints"
+                value={String(data.resolvedComplaints)}
+                accent
+              />
             </div>
-            {/* Horizontal bars: straight, readable labels (the old rotated labels overlapped) */}
-            <div className="mt-6 space-y-3">
-              {byCategory.map((d) => (
-                <div key={d.label} className="flex items-center gap-3">
-                  <span className="w-28 shrink-0 text-xs font-bold uppercase tracking-widest">{d.label}</span>
-                  <div className="h-6 flex-1 border-2 border-ink bg-secondary">
-                    <div
-                      className="h-full border-r-2 border-ink bg-accent"
-                      style={{ width: `${(d.value / maxCat) * 100}%` }}
-                    />
-                  </div>
-                  <span className="w-6 text-right text-xs font-black">{d.value}</span>
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              <div className="brut p-5">
+                <div className="flex items-start justify-between">
+                  <h2 className="text-lg font-black uppercase tracking-wide">
+                    Complaints by category
+                  </h2>
+                  <WrenchDoodle className="h-9 w-9 text-accent" />
                 </div>
-              ))}
-            </div>
-          </div>
+                <BarList data={categoryData} />
+              </div>
 
-          <div className="brut p-5">
-            <h2 className="text-lg font-black uppercase tracking-wide">Ward hotspots</h2>
-            <div className="mt-6 space-y-3">
-              {byWard.map((d) => (
-                <div key={d.label} className="flex items-center gap-3">
-                  <span className="w-28 shrink-0 text-xs font-bold uppercase tracking-widest">{d.label}</span>
-                  <div className="h-6 flex-1 border-2 border-ink bg-secondary">
-                    <div
-                      className="h-full border-r-2 border-ink bg-ink"
-                      style={{ width: `${(d.value / maxWard) * 100}%` }}
-                    />
-                  </div>
-                  <span className="w-6 text-right text-xs font-black">{d.value}</span>
+              <div className="brut p-5">
+                <h2 className="text-lg font-black uppercase tracking-wide">
+                  Ward hotspots
+                </h2>
+                <BarList data={wardData} color="bg-ink" />
+              </div>
+            </div>
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              <div className="brut p-5">
+                <div className="flex items-start justify-between">
+                  <h2 className="text-lg font-black uppercase tracking-wide">
+                    Complaint status breakdown
+                  </h2>
+                  <CheckDoodle className="h-9 w-9 text-accent" />
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
+                <BarList data={statusData} color="bg-low" />
+              </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div className="brut p-5">
-            <div className="flex items-start justify-between">
-              <h2 className="text-lg font-black uppercase tracking-wide">SLA compliance</h2>
-              <CheckDoodle className="h-9 w-9 text-accent" />
+              <div className="brut flex flex-col justify-center p-5">
+                <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                  Database summary
+                </p>
+                <p className="mt-3 text-5xl font-black">
+                  {data.totalComplaints === 0
+                    ? "0"
+                    : `${Math.round(
+                        (data.resolvedComplaints / data.totalComplaints) * 100
+                      )}%`}
+                </p>
+                <p className="mt-2 text-sm font-bold uppercase tracking-wide">
+                  Complaints resolved
+                </p>
+                <p className="mt-4 text-xs text-muted-foreground">
+                  Calculated from the actual resolved and total complaint
+                  counts returned by the backend.
+                </p>
+              </div>
             </div>
-            <p className="mt-4 text-6xl font-black">{compliance}%</p>
-            <div className="mt-4 h-8 border-[3px] border-ink bg-secondary">
-              <div className="h-full border-r-[3px] border-ink bg-low" style={{ width: `${compliance}%` }} />
-            </div>
-            <p className="mt-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-              {breached} of {COMPLAINTS.length} complaints crossed their deadline
-            </p>
-          </div>
-
-          <div className="brut p-5">
-            <h2 className="text-lg font-black uppercase tracking-wide">Severity mix</h2>
-            <div className="mt-6 space-y-3">
-              {SEVERITIES.map((s) => {
-                const n = COMPLAINTS.filter((c) => c.severity === s).length;
-                return (
-                  <div key={s} className="flex items-center gap-3">
-                    <span className="w-20 shrink-0 text-xs font-bold uppercase tracking-widest">{s}</span>
-                    <div className="h-6 flex-1 border-2 border-ink bg-secondary">
-                      <div
-                        className={`h-full border-r-2 border-ink ${severityBg[s]}`}
-                        style={{ width: `${(n / COMPLAINTS.length) * 100}%` }}
-                      />
-                    </div>
-                    <span className="w-6 text-right text-xs font-black">{n}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+          </>
+        ) : null}
       </main>
-    </div>
-  );
-}
-
-function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
-  return (
-    <div className={`brut p-5 ${accent ? "bg-accent" : ""}`}>
-      <p className="text-3xl font-black">{value}</p>
-      <p className="mt-1 text-xs font-bold uppercase tracking-widest">{label}</p>
     </div>
   );
 }

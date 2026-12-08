@@ -1,15 +1,115 @@
+
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { CameraDoodle, PinDoodle, WrenchDoodle } from "@/components/doodles";
+import { CameraDoodle, WrenchDoodle } from "@/components/doodles";
 import { SiteHeader, SiteFooter } from "@/components/ui-brut";
-import { CATEGORIES, SEVERITIES, WARDS } from "@/lib/mock-data";
+import LocationPicker from "@/components/location-picker";
+
+const API = "http://localhost:8080/api/v1";
+const CITIZEN_ID = "51a7e7c0-69a4-48c2-a20d-52cf1e6c441f";
+
+type Option = {
+  id: number;
+  name: string;
+};
 
 export default function ReportClient() {
   const router = useRouter();
+
+  const [categories, setCategories] = useState<Option[]>([]);
+  const [wards, setWards] = useState<Option[]>([]);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [severity, setSeverity] = useState("MEDIUM");
+  const [wardId, setWardId] = useState("");
+  const [address, setAddress] = useState("");
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [complaintId, setComplaintId] = useState("");
+
+  useEffect(() => {
+    async function loadOptions() {
+      try {
+        const [categoryResponse, wardResponse] = await Promise.all([
+          fetch(`${API}/categories`),
+          fetch(`${API}/wards`),
+        ]);
+
+        if (!categoryResponse.ok || !wardResponse.ok) {
+          throw new Error("Could not load categories or wards.");
+        }
+
+        const categoryData = await categoryResponse.json();
+        const wardData = await wardResponse.json();
+
+        setCategories(categoryData);
+        setWards(wardData);
+      } catch {
+        setError(
+          "Unable to connect to the backend. Make sure Spring Boot is running."
+        );
+      } finally {
+        setLoadingOptions(false);
+      }
+    }
+
+    loadOptions();
+  }, []);
+
+  async function submitComplaint(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    if (latitude === null || longitude === null) {
+      setError("Please select the complaint location on the map.");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API}/complaints`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title,
+          description,
+          categoryId: Number(categoryId),
+          submittedBy: CITIZEN_ID,
+          wardId: Number(wardId),
+          address,
+          latitude,
+          longitude,
+          severity,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.detail || "Complaint submission failed."
+        );
+      }
+
+      setComplaintId(data.id);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Something went wrong."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="min-h-screen">
@@ -23,16 +123,24 @@ export default function ReportClient() {
               Tell us what&apos;s broken
             </h1>
           </div>
+
           <WrenchDoodle className="hidden h-14 w-14 shrink-0 text-ink sm:block" />
         </div>
 
-        {submitted ? (
+        {complaintId ? (
           <div className="brut mt-8 bg-low p-6">
-            <h2 className="text-xl font-black uppercase tracking-wide">Complaint filed</h2>
+            <h2 className="text-xl font-black uppercase tracking-wide">
+              Complaint filed!
+            </h2>
+
             <p className="mt-2 text-sm">
-              Reference <strong>PMC-1056</strong>. You can follow every status change on your complaints
-              page.
+              Your complaint has been saved successfully.
             </p>
+
+            <p className="mt-3 break-all text-sm">
+              Reference: <strong>{complaintId}</strong>
+            </p>
+
             <button
               onClick={() => router.push("/complaints")}
               className="btn-brut mt-5 bg-ink text-background"
@@ -43,15 +151,31 @@ export default function ReportClient() {
         ) : (
           <form
             className="brut mt-8 space-y-6 p-6"
-            onSubmit={(e) => {
-              e.preventDefault();
-              // TODO (Phase 2/5): call POST /api/v1/complaints with the form data + photo
-              setSubmitted(true);
-            }}
+            onSubmit={submitComplaint}
           >
             <div>
-              <label className="text-xs font-bold uppercase tracking-widest">What is the issue?</label>
+              <label className="text-xs font-bold uppercase tracking-widest">
+                Complaint title
+              </label>
+
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+                maxLength={200}
+                className="input-brut mt-1"
+                placeholder="e.g. Large pothole near main road"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold uppercase tracking-widest">
+                Describe the issue
+              </label>
+
               <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
                 rows={5}
                 required
                 className="input-brut mt-1 resize-y"
@@ -61,32 +185,58 @@ export default function ReportClient() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest">Category</label>
-                <select className="input-brut mt-1" required defaultValue="">
-                  <option value="" disabled>
-                    Select a category
-                  </option>
-                  {CATEGORIES.map((c) => (
-                    <option key={c}>{c}</option>
+                <label className="text-xs font-bold uppercase tracking-widest">
+                  Category
+                </label>
+
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="input-brut mt-1"
+                  required
+                  disabled={loadingOptions}
+                >
+                  <option value="">Select a category</option>
+
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
                   ))}
                 </select>
               </div>
+
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest">Severity</label>
-                <select className="input-brut mt-1" defaultValue="Medium">
-                  {SEVERITIES.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
+                <label className="text-xs font-bold uppercase tracking-widest">
+                  Severity
+                </label>
+
+                <select
+                  value={severity}
+                  onChange={(e) => setSeverity(e.target.value)}
+                  className="input-brut mt-1"
+                >
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="CRITICAL">Critical</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-widest">Photo evidence</label>
+              <label className="text-xs font-bold uppercase tracking-widest">
+                Photo evidence
+              </label>
+
               <label className="brut-flat mt-1 flex cursor-pointer flex-col items-center gap-2 bg-secondary px-4 py-8 text-center">
                 {photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo} alt="Selected evidence" className="max-h-48 brut-flat object-cover" />
+                  <img
+                    src={photo}
+                    alt="Selected evidence"
+                    className="max-h-48 brut-flat object-cover"
+                  />
                 ) : (
                   <>
                     <CameraDoodle className="h-12 w-12 text-ink" />
@@ -95,50 +245,90 @@ export default function ReportClient() {
                     </span>
                   </>
                 )}
+
                 <input
                   type="file"
                   accept="image/*"
                   className="hidden"
                   onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setPhoto(URL.createObjectURL(f));
+                    const file = e.target.files?.[0];
+
+                    if (file) {
+                      setPhoto(URL.createObjectURL(file));
+                    }
                   }}
                 />
               </label>
+
+              <p className="mt-1 text-xs">
+                Photo preview only; file upload is not connected yet.
+              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest">Ward</label>
-                <select className="input-brut mt-1" required defaultValue="">
-                  <option value="" disabled>
-                    Select your ward
-                  </option>
-                  {WARDS.map((w) => (
-                    <option key={w}>{w}</option>
+                <label className="text-xs font-bold uppercase tracking-widest">
+                  Ward
+                </label>
+
+                <select
+                  value={wardId}
+                  onChange={(e) => setWardId(e.target.value)}
+                  className="input-brut mt-1"
+                  required
+                  disabled={loadingOptions}
+                >
+                  <option value="">Select your ward</option>
+
+                  {wards.map((ward) => (
+                    <option key={ward.id} value={ward.id}>
+                      {ward.name}
+                    </option>
                   ))}
                 </select>
               </div>
+
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest">Landmark / address</label>
-                <input className="input-brut mt-1" placeholder="Near Mhatre Bridge, Karve Road" required />
+                <label className="text-xs font-bold uppercase tracking-widest">
+                  Landmark / address
+                </label>
+
+                <input
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="input-brut mt-1"
+                  placeholder="Near Mhatre Bridge, Karve Road"
+                  required
+                />
               </div>
             </div>
 
-            <div className="brut-flat flex items-center justify-between gap-3 bg-secondary px-4 py-3">
-              <div className="flex items-center gap-3">
-                <PinDoodle className="h-8 w-8 text-accent" />
-                <p className="text-xs font-bold uppercase tracking-widest">
-                  Use my current location instead
-                </p>
-              </div>
-              <button type="button" className="brut-flat bg-card px-3 py-2 text-xs font-bold uppercase">
-                Locate
-              </button>
+            <div>
+              <LocationPicker
+                onLocationChange={(lat, lng) => {
+                  setLatitude(lat);
+                  setLongitude(lng);
+                }}
+              />
             </div>
 
-            <button type="submit" className="btn-brut w-full bg-accent text-ink">
-              Submit complaint
+            {error && (
+              <p className="text-sm font-bold text-red-600">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={
+                loading ||
+                loadingOptions ||
+                categories.length === 0 ||
+                wards.length === 0
+              }
+              className="btn-brut w-full bg-accent text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? "Submitting..." : "Submit complaint"}
             </button>
           </form>
         )}

@@ -1,17 +1,71 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BubbleDoodle, PinDoodle } from "@/components/doodles";
-import { SeverityBadge, SiteFooter, SiteHeader, StatusBadge } from "@/components/ui-brut";
-import { COMPLAINTS, MY_COMPLAINT_IDS, isBreached, slaRemaining } from "@/lib/mock-data";
+import { SiteFooter, SiteHeader } from "@/components/ui-brut";
 
-export const metadata: Metadata = {
-  title: "My Complaints — UrbanFix Pune",
-  description: "Track the status, severity and deadline of every civic complaint you filed.",
+const API = "http://localhost:8080/api/v1";
+const CITIZEN_ID = "51a7e7c0-69a4-48c2-a20d-52cf1e6c441f";
+
+type Complaint = {
+  id: string;
+  title: string;
+  description: string;
+  categoryName: string;
+  wardId: number;
+  address: string;
+  status: string;
+  severity: string;
+  priority: string;
+  createdAt: string;
+  slaDueAt: string | null;
 };
 
 export default function MyComplaints() {
-  // TODO (Phase 5): replace with GET /api/v1/complaints/mine
-  const mine = COMPLAINTS.filter((c) => MY_COMPLAINT_IDS.includes(c.id));
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function loadComplaints() {
+      try {
+        const response = await fetch(
+          `${API}/complaints?submittedBy=${CITIZEN_ID}`,
+          { cache: "no-store" }
+        );
+
+        if (!response.ok) {
+          throw new Error(`Backend error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const records = Array.isArray(data) ? data : data.content ?? [];
+        setComplaints(records);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to connect to the backend."
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadComplaints();
+  }, []);
+
+  function formatDate(value: string) {
+    return new Date(value).toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  }
+
+  function readable(value: string) {
+    return value?.replaceAll("_", " ") ?? "Unknown";
+  }
 
   return (
     <div className="min-h-screen">
@@ -20,46 +74,80 @@ export default function MyComplaints() {
       <main className="mx-auto max-w-4xl px-4 py-10">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <span className="pill-brut bg-accent">{mine.length} complaints</span>
-            <h1 className="mt-3 text-3xl font-black uppercase tracking-wide sm:text-4xl">My complaints</h1>
+            <span className="pill-brut bg-accent">
+              {complaints.length} complaints
+            </span>
+            <h1 className="mt-3 text-3xl font-black uppercase tracking-wide sm:text-4xl">
+              My complaints
+            </h1>
           </div>
           <BubbleDoodle className="hidden h-14 w-14 shrink-0 text-ink sm:block" />
         </div>
 
         <div className="mt-8 space-y-5">
-          {mine.map((c) => {
-            const left = slaRemaining(c);
-            return (
+          {loading && (
+            <div className="brut p-8 text-center text-sm font-bold uppercase">
+              Loading your complaints...
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="brut border-red-600 p-6 text-sm font-bold text-red-600">
+              {error}
+            </div>
+          )}
+
+          {!loading && !error && complaints.length === 0 && (
+            <div className="brut p-8 text-center">
+              <PinDoodle className="mx-auto h-12 w-12 text-accent" />
+              <h2 className="mt-4 text-xl font-black uppercase">
+                No complaints yet
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Your submitted complaints will appear here.
+              </p>
+            </div>
+          )}
+
+          {!loading &&
+            !error &&
+            complaints.map((c) => (
               <Link
                 key={c.id}
                 href={`/complaints/${c.id}`}
                 className="brut block p-5 transition-transform hover:-translate-x-[2px] hover:-translate-y-[2px]"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="pill-brut bg-secondary">{c.category}</span>
-                  <SeverityBadge severity={c.severity} />
-                  <StatusBadge status={c.status} />
+                  <span className="pill-brut bg-secondary">
+                    {c.categoryName || "Uncategorized"}
+                  </span>
+                  <span className="pill-brut bg-secondary">
+                    {readable(c.severity)}
+                  </span>
+                  <span className="pill-brut bg-accent">
+                    {readable(c.status)}
+                  </span>
                 </div>
-                <h2 className="mt-3 text-lg font-black uppercase tracking-wide">{c.title}</h2>
-                <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{c.description}</p>
+
+                <h2 className="mt-3 text-lg font-black uppercase tracking-wide">
+                  {c.title}
+                </h2>
+
+                <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+                  {c.description}
+                </p>
+
                 <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t-2 border-ink pt-3 text-xs font-bold uppercase tracking-widest">
                   <span className="flex items-center gap-1">
                     <PinDoodle className="h-4 w-4 text-accent" />
-                    {c.ward}
+                    {c.address || `Ward ${c.wardId}`}
                   </span>
-                  <span>{c.id}</span>
-                  <span>Filed {c.createdAt}</span>
-                  {c.status === "Resolved" ? (
-                    <span className="pill-brut bg-low">Closed</span>
-                  ) : isBreached(c) ? (
-                    <span className="pill-brut bg-critical">SLA breached</span>
-                  ) : (
-                    <span>{left} days left</span>
-                  )}
+                  <span>Ward ID: {c.wardId}</span>
+                  <span>Filed {formatDate(c.createdAt)}</span>
+                  <span>Priority: {c.priority}</span>
                 </div>
               </Link>
-            );
-          })}
+            ))}
         </div>
 
         <Link href="/report" className="btn-brut mt-8 bg-accent text-ink">
