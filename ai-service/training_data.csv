@@ -1,0 +1,43 @@
+text,category
+There is a large pothole on the road,ROADS
+The road surface is damaged,ROADS
+Street is full of potholes,ROADS
+सड़क पर बहुत बड़ा गड्ढा है,ROADS
+रस्ता खराब झाला आहे,ROADS
+रस्त्यावर खड्डे पडले आहेत,ROADS
+There is no water supply in our area,WATER
+Water pipe is leaking,WATER
+Dirty water is coming from the tap,WATER
+हमारे इलाके में पानी नहीं आ रहा है,WATER
+पाण्याची पाईपलाईन फुटली आहे,WATER
+नळाला घाण पाणी येत आहे,WATER
+Garbage has not been collected for days,WASTE
+There is garbage on the street,WASTE
+Dustbins are overflowing,WASTE
+हमारे इलाके में कचरा जमा है,WASTE
+रस्त्यावर कचरा पडला आहे,WASTE
+कचऱ्याची गाडी येत नाही,WASTE
+There is a power outage in our area,ELECTRICITY
+The street light is not working,ELECTRICITY
+An electric wire has fallen down,ELECTRICITY
+हमारे इलाके में बिजली नहीं है,ELECTRICITY
+स्ट्रीट लाइट बंद आहे,ELECTRICITY
+वीज पुरवठा खंडित झाला आहे,ELECTRICITY
+The drainage is blocked,DRAINAGE
+Sewage water is overflowing,DRAINAGE
+There is a bad smell from the drain,DRAINAGE
+नाली जाम हो गई है,DRAINAGE
+गटार तुंबले आहे,DRAINAGE
+ड्रेनेजचे पाणी रस्त्यावर आले आहे,DRAINAGE
+There is a broken manhole cover,SAFETY
+An open manhole is dangerous,SAFETY
+A damaged electric pole may fall,SAFETY
+खुला मैनहोल खतरनाक है,SAFETY
+उघडे मॅनहोल धोकादायक आहे,SAFETY
+धोकादायक खांब पडण्याची शक्यता आहे,SAFETY
+People have illegally occupied the footpath,ENCROACHMENT
+Illegal construction is blocking the road,ENCROACHMENT
+Shops have occupied the public footpath,ENCROACHMENT
+फुटपाथ पर अवैध कब्जा किया गया है,ENCROACHMENT
+फुटपाथवर अतिक्रमण झाले आहे,ENCROACHMENT
+रस्त्यावर अनधिकृत बांधकाम झाले आहे,ENCROACHMENT
