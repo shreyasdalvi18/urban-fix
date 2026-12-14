@@ -17,6 +17,7 @@ type AnalyticsData = {
 
 async function fetchAnalytics(): Promise<AnalyticsData> {
   const response = await fetch(`${API}/analytics/dashboard`, {
+    credentials: "include",
     cache: "no-store",
   });
 

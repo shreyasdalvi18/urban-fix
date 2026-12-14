@@ -8,11 +8,17 @@ import { SiteHeader, SiteFooter } from "@/components/ui-brut";
 import LocationPicker from "@/components/location-picker";
 
 const API = "http://localhost:8080/api/v1";
-const CITIZEN_ID = "51a7e7c0-69a4-48c2-a20d-52cf1e6c441f";
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
 type Option = {
   id: number;
   name: string;
+};
+
+type ComplaintResponse = {
+  id?: string;
+  message?: string;
+  detail?: string;
 };
 
 export default function ReportClient() {
@@ -29,6 +35,7 @@ export default function ReportClient() {
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [loadingOptions, setLoadingOptions] = useState(true);
@@ -51,9 +58,11 @@ export default function ReportClient() {
 
         setCategories(categoryData);
         setWards(wardData);
-      } catch {
+      } catch (err) {
         setError(
-          "Unable to connect to the backend. Make sure Spring Boot is running."
+          err instanceof Error
+            ? err.message
+            : "Unable to connect to the backend. Make sure Spring Boot is running."
         );
       } finally {
         setLoadingOptions(false);
@@ -62,6 +71,32 @@ export default function ReportClient() {
 
     loadOptions();
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (photo) {
+        URL.revokeObjectURL(photo);
+      }
+    };
+  }, [photo]);
+
+  function handlePhotoChange(file: File | undefined) {
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      setError("Only JPEG and PNG photos are allowed.");
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_SIZE) {
+      setError("Photo must be 5 MB or smaller.");
+      return;
+    }
+
+    setError("");
+    setPhotoFile(file);
+    setPhoto(URL.createObjectURL(file));
+  }
 
   async function submitComplaint(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -77,6 +112,7 @@ export default function ReportClient() {
     try {
       const response = await fetch(`${API}/complaints`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },
@@ -84,7 +120,6 @@ export default function ReportClient() {
           title,
           description,
           categoryId: Number(categoryId),
-          submittedBy: CITIZEN_ID,
           wardId: Number(wardId),
           address,
           latitude,
@@ -93,15 +128,69 @@ export default function ReportClient() {
         }),
       });
 
-      const data = await response.json();
+      const responseText = await response.text();
+
+      let data: ComplaintResponse = {};
+
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        throw new Error(
+          `Server returned an invalid response (${response.status}).`
+        );
+      }
 
       if (!response.ok) {
         throw new Error(
-          data.message || data.detail || "Complaint submission failed."
+          data.message ||
+            data.detail ||
+            `Complaint submission failed (${response.status}).`
+        );
+      }
+
+      if (!data.id) {
+        throw new Error(
+          "Complaint was submitted, but no complaint ID was returned."
         );
       }
 
       setComplaintId(data.id);
+
+      if (photoFile) {
+        const formData = new FormData();
+        formData.append("file", photoFile);
+
+        try {
+          const photoResponse = await fetch(
+            `${API}/complaints/${data.id}/photo`,
+            {
+              method: "POST",
+              credentials: "include",
+              body: formData,
+            }
+          );
+
+          if (!photoResponse.ok) {
+            const photoError = await photoResponse.text();
+            let message = `Photo upload failed (${photoResponse.status}).`;
+
+            try {
+              const photoData = JSON.parse(photoError);
+              message = photoData.detail || photoData.message || message;
+            } catch {
+              // Keep the default error message.
+            }
+
+            setError(
+              `Your complaint was saved successfully, but the photo could not be uploaded. ${message}`
+            );
+          }
+        } catch {
+          setError(
+            "Your complaint was saved successfully, but the photo upload failed. Please try again later."
+          );
+        }
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong."
@@ -140,6 +229,12 @@ export default function ReportClient() {
             <p className="mt-3 break-all text-sm">
               Reference: <strong>{complaintId}</strong>
             </p>
+
+            {error && (
+              <p className="mt-3 text-sm font-bold text-red-600">
+                {error}
+              </p>
+            )}
 
             <button
               onClick={() => router.push("/complaints")}
@@ -248,20 +343,18 @@ export default function ReportClient() {
 
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png"
                   className="hidden"
                   onChange={(e) => {
-                    const file = e.target.files?.[0];
-
-                    if (file) {
-                      setPhoto(URL.createObjectURL(file));
-                    }
+                    handlePhotoChange(e.target.files?.[0]);
+                    e.target.value = "";
                   }}
                 />
               </label>
 
               <p className="mt-1 text-xs">
-                Photo preview only; file upload is not connected yet.
+                JPEG or PNG only. Maximum size: 5 MB.
+                {photoFile ? ` Selected: ${photoFile.name}` : ""}
               </p>
             </div>
 

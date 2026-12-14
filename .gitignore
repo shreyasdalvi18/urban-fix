@@ -11,3 +11,7 @@ frontend/.next/
 # python
 ai-service/.venv/
 __pycache__/
+
+# local complaint evidence and session test cookies
+uploads/
+*-cookies.txt

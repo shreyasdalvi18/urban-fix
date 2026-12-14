@@ -59,7 +59,7 @@ type PageResponse = {
 };
 
 async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { credentials: "include", cache: "no-store" });
 
   if (!response.ok) {
     throw new Error(`Request failed (${response.status}): ${url}`);

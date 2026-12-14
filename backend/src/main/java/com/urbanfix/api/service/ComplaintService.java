@@ -1,3 +1,4 @@
+
 package com.urbanfix.api.service;
 
 import java.time.OffsetDateTime;
@@ -48,25 +49,31 @@ public class ComplaintService {
         this.slaRuleRepository = slaRuleRepository;
     }
 
-    public ComplaintResponse createComplaint(CreateComplaintRequest request) {
-
+    public ComplaintResponse createComplaint(
+        CreateComplaintRequest request, UUID citizenId
+    ) {
         String severity = request.severity() == null
             ? "MEDIUM" : request.severity().toUpperCase();
 
         if (!Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL").contains(severity)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid severity");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Invalid severity"
+            );
         }
 
         if ((request.latitude() == null) != (request.longitude() == null)) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "Latitude and longitude must be supplied together"
+                HttpStatus.BAD_REQUEST,
+                "Latitude and longitude must be supplied together"
             );
         }
 
         if (request.latitude() != null &&
             (request.latitude() < -90 || request.latitude() > 90 ||
              request.longitude() < -180 || request.longitude() > 180)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid coordinates");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Invalid coordinates"
+            );
         }
 
         Category category = categoryRepository.findById(request.categoryId())
@@ -75,7 +82,7 @@ public class ComplaintService {
                 HttpStatus.NOT_FOUND, "Active category not found"
             ));
 
-        User citizen = userRepository.findById(request.submittedBy())
+        User citizen = userRepository.findById(citizenId)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "Citizen not found"
             ));
@@ -91,7 +98,8 @@ public class ComplaintService {
         SlaRule slaRule = slaRuleRepository
             .findByCategoryIdAndSeverity(category.getId(), severity)
             .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND, "SLA rule not found for category and severity"
+                HttpStatus.NOT_FOUND,
+                "SLA rule not found for category and severity"
             ));
 
         Complaint complaint = new Complaint();
@@ -104,7 +112,9 @@ public class ComplaintService {
         complaint.setSeverity(severity);
         complaint.setPriority(priorityFor(severity));
         complaint.setSlaDueAt(
-            OffsetDateTime.now().plusMinutes(slaRule.getResolutionTimeMinutes())
+            OffsetDateTime.now().plusMinutes(
+                slaRule.getResolutionTimeMinutes()
+            )
         );
         complaint.setUpdatedAt(OffsetDateTime.now());
 
@@ -135,14 +145,44 @@ public class ComplaintService {
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "Complaint not found"
             ));
+
         return toResponse(complaint);
+    }
+
+    public void attachPhoto(UUID id, String filename) {
+        Complaint complaint = complaintRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Complaint not found"
+            ));
+
+        complaint.setPhotoPath(filename);
+        complaintRepository.save(complaint);
+    }
+
+    @Transactional(readOnly = true)
+    public String getPhotoPath(UUID id) {
+        Complaint complaint = complaintRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Complaint not found"
+            ));
+
+        if (complaint.getPhotoPath() == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No photo attached to this complaint"
+            );
+        }
+
+        return complaint.getPhotoPath();
     }
 
     @Transactional(readOnly = true)
     public List<ComplaintResponse> getComplaintsByCitizen(UUID citizenId) {
         return complaintRepository
             .findBySubmittedByIdOrderByCreatedAtDesc(citizenId)
-            .stream().map(this::toResponse).toList();
+            .stream()
+            .map(this::toResponse)
+            .toList();
     }
 
     @Transactional(readOnly = true)
@@ -166,11 +206,13 @@ public class ComplaintService {
     }
 
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<ComplaintResponse> getWardComplaintQueue(
-        Short wardId, String status, int page, int size
-    ) {
+    public org.springframework.data.domain.Page<ComplaintResponse>
+        getWardComplaintQueue(Short wardId, String status, int page, int size) {
+
         if (wardId == null || !wardRepository.existsById(wardId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ward not found");
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Ward not found"
+            );
         }
 
         String normalized = status.toUpperCase();
@@ -186,7 +228,8 @@ public class ComplaintService {
 
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "Invalid page or size (size must be 1-100)"
+                HttpStatus.BAD_REQUEST,
+                "Invalid page or size (size must be 1-100)"
             );
         }
 
@@ -198,15 +241,15 @@ public class ComplaintService {
             )
         );
 
-        return complaintRepository.findByWardIdAndStatus(wardId, normalized, pageable)
-            .map(this::toResponse)
-            .map(response -> response);
+        return complaintRepository
+            .findByWardIdAndStatus(wardId, normalized, pageable)
+            .map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<ComplaintResponse> getComplaintQueue(
-        String status, int page, int size
-    ) {
+    public org.springframework.data.domain.Page<ComplaintResponse>
+        getComplaintQueue(String status, int page, int size) {
+
         String normalized = status.toUpperCase();
 
         if (!Set.of(
@@ -220,7 +263,8 @@ public class ComplaintService {
 
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "Invalid page or size (size must be 1-100)"
+                HttpStatus.BAD_REQUEST,
+                "Invalid page or size (size must be 1-100)"
             );
         }
 
@@ -232,19 +276,22 @@ public class ComplaintService {
             )
         );
 
-        return complaintRepository.findByStatus(normalized, pageable)
+        return complaintRepository
+            .findByStatus(normalized, pageable)
             .map(this::toResponse);
     }
 
     public ComplaintResponse updateStatus(
-        UUID complaintId, UpdateComplaintStatusRequest request
+        UUID complaintId,
+        UpdateComplaintStatusRequest request,
+        UUID changedById
     ) {
         Complaint complaint = complaintRepository.findById(complaintId)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "Complaint not found"
             ));
 
-        User changedBy = userRepository.findById(request.changedBy())
+        User changedBy = userRepository.findById(changedById)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "User not found"
             ));
@@ -285,14 +332,20 @@ public class ComplaintService {
     @Transactional(readOnly = true)
     public List<ComplaintHistoryResponse> getHistory(UUID complaintId) {
         if (!complaintRepository.existsById(complaintId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Complaint not found");
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Complaint not found"
+            );
         }
 
-        return historyRepository.findByComplaintIdOrderByChangedAtAsc(complaintId)
+        return historyRepository
+            .findByComplaintIdOrderByChangedAtAsc(complaintId)
             .stream()
             .map(h -> new ComplaintHistoryResponse(
-                h.getId(), h.getOldStatus(), h.getNewStatus(),
-                h.getNote(), h.getChangedAt()
+                h.getId(),
+                h.getOldStatus(),
+                h.getNewStatus(),
+                h.getNote(),
+                h.getChangedAt()
             ))
             .toList();
     }
@@ -319,7 +372,8 @@ public class ComplaintService {
             case "RESOLVED" ->
                 "REOPENED".equals(newStatus);
             case "REOPENED" ->
-                Set.of("UNDER_REVIEW", "ASSIGNED", "REJECTED").contains(newStatus);
+                Set.of("UNDER_REVIEW", "ASSIGNED", "REJECTED")
+                    .contains(newStatus);
             default -> false;
         };
     }
@@ -339,8 +393,13 @@ public class ComplaintService {
             complaint.getPriority(),
             complaint.getSlaDueAt(),
             complaint.getCreatedAt(),
-            complaint.getLocation() == null ? null : complaint.getLocation().getY(),
-            complaint.getLocation() == null ? null : complaint.getLocation().getX()
+            complaint.getLocation() == null
+                ? null : complaint.getLocation().getY(),
+            complaint.getLocation() == null
+                ? null : complaint.getLocation().getX(),
+            complaint.getPhotoPath() == null
+                ? null
+                : "/api/v1/complaints/" + complaint.getId() + "/photo"
         );
     }
 }

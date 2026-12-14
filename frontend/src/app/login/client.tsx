@@ -5,11 +5,47 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BubbleDoodle, PinDoodle } from "@/components/doodles";
 
+const API = "http://localhost:8080/api/v1";
+
 export default function LoginClient() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const [method, setMethod] = useState<"otp" | "password">("otp");
-  const [otpSent, setOtpSent] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${API}/auth/${mode === "signup" ? "signup" : "login"}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          mode === "signup"
+            ? { fullName: fullName.trim(), email: email.trim(), password }
+            : { identifier: email.trim(), password }
+        ),
+      });
+
+      if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || `Authentication failed (${response.status})`);
+      }
+
+      router.push("/complaints");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to sign in.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
@@ -22,7 +58,8 @@ export default function LoginClient() {
           {(["login", "signup"] as const).map((m) => (
             <button
               key={m}
-              onClick={() => setMode(m)}
+              type="button"
+              onClick={() => { setMode(m); setError(""); }}
               className={`brut-flat px-3 py-2 text-xs font-bold uppercase tracking-widest ${
                 mode === m ? "bg-ink text-background" : "bg-card"
               }`}
@@ -39,72 +76,62 @@ export default function LoginClient() {
           <BubbleDoodle className="h-9 w-9 text-accent" />
         </div>
 
-        <form
-          className="mt-6 space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (method === "otp" && !otpSent) {
-              setOtpSent(true);
-              return;
-            }
-            // TODO (Phase 2): call POST /api/v1/auth/login or /signup, then redirect
-            router.push("/complaints");
-          }}
-        >
+        <form className="mt-6 space-y-4" onSubmit={submit}>
           {mode === "signup" && (
             <div>
               <label className="text-xs font-bold uppercase tracking-widest">Full name</label>
-              <input className="input-brut mt-1" placeholder="Ananya Deshpande" required />
+              <input
+                className="input-brut mt-1"
+                placeholder="Your full name"
+                autoComplete="name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                maxLength={150}
+                required
+              />
             </div>
           )}
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-widest">Phone or email</label>
-            <input className="input-brut mt-1" placeholder="98XXXXXX21 or you@mail.com" required />
+            <label className="text-xs font-bold uppercase tracking-widest">Email address</label>
+            <input
+              type="email"
+              className="input-brut mt-1"
+              placeholder="you@mail.com"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            {(["otp", "password"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setMethod(m);
-                  setOtpSent(false);
-                }}
-                className={`brut-flat px-3 py-2 text-xs font-bold uppercase tracking-widest ${
-                  method === m ? "bg-accent" : "bg-card"
-                }`}
-              >
-                {m === "otp" ? "Use OTP" : "Use password"}
-              </button>
-            ))}
+          <div>
+            <label className="text-xs font-bold uppercase tracking-widest">Password</label>
+            <input
+              type="password"
+              className="input-brut mt-1"
+              placeholder="At least 8 characters"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              minLength={8}
+              maxLength={72}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
           </div>
 
-          {method === "password" ? (
-            <div>
-              <label className="text-xs font-bold uppercase tracking-widest">Password</label>
-              <input type="password" className="input-brut mt-1" placeholder="••••••••" required />
-            </div>
-          ) : (
-            otpSent && (
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest">6-digit OTP</label>
-                <input
-                  className="input-brut mt-1 tracking-[0.5em]"
-                  placeholder="1 2 3 4 5 6"
-                  inputMode="numeric"
-                  required
-                />
-                <p className="mt-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                  OTP sent · resend in 30s
-                </p>
-              </div>
-            )
+          {error && (
+            <p role="alert" className="brut-flat border-red-600 bg-red-50 p-3 text-sm font-bold text-red-800">
+              {error}
+            </p>
           )}
 
-          <button type="submit" className="btn-brut w-full bg-accent text-ink">
-            {method === "otp" && !otpSent ? "Send OTP" : mode === "login" ? "Log in" : "Create account"}
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-brut w-full bg-accent text-ink disabled:opacity-50"
+          >
+            {loading ? "Please wait..." : mode === "login" ? "Log in" : "Create account"}
           </button>
         </form>
 

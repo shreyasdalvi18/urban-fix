@@ -9,8 +9,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class UrbanfixApiApplication {
 
-    public static void main(String[] args) {
+    static {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
+    }
+
+    public static void main(String[] args) {
         SpringApplication.run(UrbanfixApiApplication.class, args);
     }
 }

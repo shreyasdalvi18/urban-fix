@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -23,6 +24,7 @@ type Complaint = {
   createdAt: string;
   latitude: number | null;
   longitude: number | null;
+  photoUrl: string | null;
 };
 
 type HistoryItem = {
@@ -50,6 +52,8 @@ export default function CitizenComplaintDetail({ id }: { id: string }) {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [photoBlobUrl, setPhotoBlobUrl] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState("");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -58,9 +62,11 @@ export default function CitizenComplaintDetail({ id }: { id: string }) {
     try {
       const [complaintResponse, historyResponse] = await Promise.all([
         fetch(`${API}/complaints/${encodeURIComponent(id)}`, {
+          credentials: "include",
           cache: "no-store",
         }),
         fetch(`${API}/complaints/${encodeURIComponent(id)}/history`, {
+          credentials: "include",
           cache: "no-store",
         }),
       ]);
@@ -96,6 +102,58 @@ export default function CitizenComplaintDetail({ id }: { id: string }) {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    async function loadPhoto() {
+      if (!complaint?.photoUrl) {
+        setPhotoBlobUrl(null);
+        setPhotoError("");
+        return;
+      }
+
+      setPhotoBlobUrl(null);
+      setPhotoError("");
+
+      try {
+        const response = await fetch(
+          `http://localhost:8080${complaint.photoUrl}`,
+          {
+            credentials: "include",
+            cache: "no-store",
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error(`Photo could not be loaded (${response.status}).`);
+        }
+
+        const blob = await response.blob();
+        objectUrl = URL.createObjectURL(blob);
+
+        if (!cancelled) {
+          setPhotoBlobUrl(objectUrl);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setPhotoError(
+            err instanceof Error ? err.message : "Unable to load photo."
+          );
+        }
+      }
+    }
+
+    void loadPhoto();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [complaint?.photoUrl]);
 
   if (loading) {
     return (
@@ -253,12 +311,25 @@ export default function CitizenComplaintDetail({ id }: { id: string }) {
 
             <section className="brut p-5">
               <h2 className="text-lg font-black uppercase tracking-wide">
-                Photo submitted
+                Photo evidence
               </h2>
-              <p className="brut-flat mt-3 bg-secondary p-4 text-sm text-muted-foreground">
-                No uploaded photo is available. Photo storage is not yet
-                implemented.
-              </p>
+
+              {photoBlobUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photoBlobUrl}
+                  alt="Complaint evidence"
+                  className="brut-flat mt-3 max-h-[500px] w-full bg-secondary object-contain"
+                />
+              ) : complaint.photoUrl ? (
+                <p className="brut-flat mt-3 bg-secondary p-4 text-sm text-muted-foreground">
+                  {photoError || "Loading complaint photo..."}
+                </p>
+              ) : (
+                <p className="brut-flat mt-3 bg-secondary p-4 text-sm text-muted-foreground">
+                  No photo was attached to this complaint.
+                </p>
+              )}
             </section>
           </div>
 

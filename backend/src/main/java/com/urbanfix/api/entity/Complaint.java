@@ -1,3 +1,4 @@
+
 package com.urbanfix.api.entity;
 
 import java.time.OffsetDateTime;
@@ -55,6 +56,9 @@ public class Complaint {
     @Column(name = "sla_due_at")
     private OffsetDateTime slaDueAt;
 
+    @Column(name = "photo_path", length = 255)
+    private String photoPath;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -79,6 +83,7 @@ public class Complaint {
     public String getSeverity() { return severity; }
     public String getPriority() { return priority; }
     public OffsetDateTime getSlaDueAt() { return slaDueAt; }
+    public String getPhotoPath() { return photoPath; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public OffsetDateTime getResolvedAt() { return resolvedAt; }
@@ -94,6 +99,7 @@ public class Complaint {
     public void setSeverity(String severity) { this.severity = severity; }
     public void setPriority(String priority) { this.priority = priority; }
     public void setSlaDueAt(OffsetDateTime slaDueAt) { this.slaDueAt = slaDueAt; }
+    public void setPhotoPath(String photoPath) { this.photoPath = photoPath; }
     public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
     public void setResolvedAt(OffsetDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
 }

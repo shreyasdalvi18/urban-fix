@@ -1,3 +1,4 @@
+
 package com.urbanfix.api.dto;
 
 import java.time.OffsetDateTime;
@@ -18,5 +19,6 @@ public record ComplaintResponse(
     OffsetDateTime slaDueAt,
     OffsetDateTime createdAt,
     Double latitude,
-    Double longitude
+    Double longitude,
+    String photoUrl
 ) {}

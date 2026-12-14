@@ -45,6 +45,11 @@ public class User {
     public User() {
     }
 
+    public void setFullName(String fullName) { this.fullName = fullName; }
+    public void setEmail(String email) { this.email = email; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+
     public UUID getId() { return id; }
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }

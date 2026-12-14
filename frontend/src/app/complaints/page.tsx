@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,14 +7,13 @@ import { BubbleDoodle, PinDoodle } from "@/components/doodles";
 import { SiteFooter, SiteHeader } from "@/components/ui-brut";
 
 const API = "http://localhost:8080/api/v1";
-const CITIZEN_ID = "51a7e7c0-69a4-48c2-a20d-52cf1e6c441f";
 
 type Complaint = {
   id: string;
   title: string;
   description: string;
   categoryName: string;
-  wardId: number;
+  wardId: number | null;
   address: string;
   status: string;
   severity: string;
@@ -30,17 +30,26 @@ export default function MyComplaints() {
   useEffect(() => {
     async function loadComplaints() {
       try {
-        const response = await fetch(
-          `${API}/complaints?submittedBy=${CITIZEN_ID}`,
-          { cache: "no-store" }
-        );
+        const response = await fetch(`${API}/complaints`, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
 
         if (!response.ok) {
-          throw new Error(`Backend error: ${response.status}`);
+          const responseText = await response.text();
+
+          throw new Error(
+            responseText || `Unable to load complaints (${response.status}).`
+          );
         }
 
         const data = await response.json();
-        const records = Array.isArray(data) ? data : data.content ?? [];
+
+        const records = Array.isArray(data)
+          ? data
+          : data.content ?? [];
+
         setComplaints(records);
       } catch (err) {
         setError(
@@ -81,6 +90,7 @@ export default function MyComplaints() {
               My complaints
             </h1>
           </div>
+
           <BubbleDoodle className="hidden h-14 w-14 shrink-0 text-ink sm:block" />
         </div>
 
@@ -121,9 +131,11 @@ export default function MyComplaints() {
                   <span className="pill-brut bg-secondary">
                     {c.categoryName || "Uncategorized"}
                   </span>
+
                   <span className="pill-brut bg-secondary">
                     {readable(c.severity)}
                   </span>
+
                   <span className="pill-brut bg-accent">
                     {readable(c.status)}
                   </span>
@@ -140,9 +152,10 @@ export default function MyComplaints() {
                 <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t-2 border-ink pt-3 text-xs font-bold uppercase tracking-widest">
                   <span className="flex items-center gap-1">
                     <PinDoodle className="h-4 w-4 text-accent" />
-                    {c.address || `Ward ${c.wardId}`}
+                    {c.address || `Ward ${c.wardId ?? "Unknown"}`}
                   </span>
-                  <span>Ward ID: {c.wardId}</span>
+
+                  <span>Ward ID: {c.wardId ?? "Unknown"}</span>
                   <span>Filed {formatDate(c.createdAt)}</span>
                   <span>Priority: {c.priority}</span>
                 </div>
